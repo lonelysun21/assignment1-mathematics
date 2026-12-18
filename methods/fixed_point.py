@@ -4,16 +4,6 @@ import math
 def fixed_point(f, g, x0, tolerance=1e-9, max_iter=200):
     """
     Fixed-point iteration method.
-
-    Parameters:
-        f: Original function.
-        g: Fixed-point iteration function.
-        x0: Initial approximation.
-        tolerance: Stopping tolerance.
-        max_iter: Maximum number of iterations.
-
-    Returns:
-        Dictionary containing the numerical result.
     """
 
     x = float(x0)
@@ -21,30 +11,40 @@ def fixed_point(f, g, x0, tolerance=1e-9, max_iter=200):
 
     for iteration in range(1, max_iter + 1):
 
-        x_new = g(x)
+        try:
+            x_new = g(x)
 
-        if not math.isfinite(x_new) or abs(x_new) > 1e12:
+            if not math.isfinite(x_new) or abs(x_new) > 1e12:
+                return {
+                    "root": x_new,
+                    "iterations": iteration,
+                    "final_step": None,
+                    "residual": None,
+                    "status": "diverged"
+                }
+
+            residual = abs(f(x_new))
+            final_step = abs(x_new - x)
+
+        except ZeroDivisionError:
             return {
-                "root": x_new,
-                "iterations": iteration,
-                "final_step": None,
-                "residual": None,
-                "status": "diverged"
+                "root": x,
+                "iterations": iteration - 1,
+                "final_step": final_step,
+                "residual": abs(f(x)) if math.isfinite(x) else None,
+                "status": "failed"
             }
 
-        residual = abs(f(x_new))
-        final_step = abs(x_new - x)
-
-        if residual == 0:
+        if not math.isfinite(residual):
             return {
                 "root": x_new,
                 "iterations": iteration,
                 "final_step": final_step,
                 "residual": residual,
-                "status": "converged"
+                "status": "diverged"
             }
 
-        if final_step < tolerance:
+        if residual == 0 or final_step < tolerance:
             return {
                 "root": x_new,
                 "iterations": iteration,
