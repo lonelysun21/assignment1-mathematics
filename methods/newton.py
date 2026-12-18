@@ -9,6 +9,7 @@ def newton(f, df, x0, tolerance=1e-9, max_iter=200):
 
     x = float(x0)
     final_step = None
+    step_history = []
 
     try:
         initial_residual = abs(f(x))
@@ -19,7 +20,8 @@ def newton(f, df, x0, tolerance=1e-9, max_iter=200):
                 "iterations": 0,
                 "final_step": None,
                 "residual": initial_residual,
-                "status": "diverged"
+                "status": "diverged",
+                "step_history": step_history
             }
 
         if initial_residual == 0:
@@ -28,7 +30,8 @@ def newton(f, df, x0, tolerance=1e-9, max_iter=200):
                 "iterations": 0,
                 "final_step": None,
                 "residual": 0.0,
-                "status": "converged"
+                "status": "converged",
+                "step_history": step_history
             }
 
         for iteration in range(1, max_iter + 1):
@@ -38,19 +41,11 @@ def newton(f, df, x0, tolerance=1e-9, max_iter=200):
             if derivative == 0:
                 return {
                     "root": x,
-                    "iterations": iteration - 1,
+                    "iterations": len(step_history),
                     "final_step": final_step,
                     "residual": abs(f(x)),
-                    "status": "failed"
-                }
-
-            if not math.isfinite(derivative):
-                return {
-                    "root": x,
-                    "iterations": iteration - 1,
-                    "final_step": final_step,
-                    "residual": abs(f(x)),
-                    "status": "failed"
+                    "status": "failed",
+                    "step_history": step_history
                 }
 
             x_new = x - f(x) / derivative
@@ -61,11 +56,13 @@ def newton(f, df, x0, tolerance=1e-9, max_iter=200):
                     "iterations": iteration,
                     "final_step": None,
                     "residual": None,
-                    "status": "diverged"
+                    "status": "diverged",
+                    "step_history": step_history
                 }
 
             residual = abs(f(x_new))
             final_step = abs(x_new - x)
+            step_history.append(final_step)
 
             if not math.isfinite(residual):
                 return {
@@ -73,7 +70,8 @@ def newton(f, df, x0, tolerance=1e-9, max_iter=200):
                     "iterations": iteration,
                     "final_step": final_step,
                     "residual": residual,
-                    "status": "diverged"
+                    "status": "diverged",
+                    "step_history": step_history
                 }
 
             if residual == 0 or final_step < tolerance:
@@ -82,7 +80,8 @@ def newton(f, df, x0, tolerance=1e-9, max_iter=200):
                     "iterations": iteration,
                     "final_step": final_step,
                     "residual": residual,
-                    "status": "converged"
+                    "status": "converged",
+                    "step_history": step_history
                 }
 
             x = x_new
@@ -90,10 +89,11 @@ def newton(f, df, x0, tolerance=1e-9, max_iter=200):
     except ZeroDivisionError:
         return {
             "root": x,
-            "iterations": iteration - 1 if "iteration" in locals() else 0,
+            "iterations": len(step_history),
             "final_step": final_step,
             "residual": abs(f(x)),
-            "status": "failed"
+            "status": "failed",
+            "step_history": step_history
         }
 
     return {
@@ -101,5 +101,6 @@ def newton(f, df, x0, tolerance=1e-9, max_iter=200):
         "iterations": max_iter,
         "final_step": final_step,
         "residual": abs(f(x)),
-        "status": "max_iter"
+        "status": "max_iter",
+        "step_history": step_history
     }
