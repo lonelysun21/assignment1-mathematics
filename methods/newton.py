@@ -1,106 +1,102 @@
-
-import math
+from methods.common import (
+    evaluate,
+    result,
+    valid_x,
+    is_finite_number,
+    validate_controls,
+)
 
 
 def newton(f, df, x0, tolerance=1e-9, max_iter=200):
-    """
-    Newton-Raphson method.
-    """
+    validate_controls(tolerance, max_iter)
 
-    x = float(x0)
+    history = []
+
+    if not valid_x(x0):
+        return result(x0, 0, None, None, "diverged", history)
+
+    x = x0
+    root = x
     final_step = None
-    step_history = []
 
-    try:
-        initial_residual = abs(f(x))
+    fx, residual, error = evaluate(f, x)
 
-        if not math.isfinite(initial_residual):
-            return {
-                "root": x,
-                "iterations": 0,
-                "final_step": None,
-                "residual": initial_residual,
-                "status": "diverged",
-                "step_history": step_history
-            }
+    if error:
+        return result(root, 0, None, residual, error, history)
 
-        if initial_residual == 0:
-            return {
-                "root": x,
-                "iterations": 0,
-                "final_step": None,
-                "residual": 0.0,
-                "status": "converged",
-                "step_history": step_history
-            }
+    if fx == 0:
+        return result(root, 0, None, 0.0, "converged", history)
 
-        for iteration in range(1, max_iter + 1):
+    iterations = 0
 
+    for _ in range(max_iter):
+        try:
             derivative = df(x)
 
+            if not is_finite_number(derivative):
+                return result(
+                    root, iterations, final_step,
+                    residual, "diverged", history
+                )
+
             if derivative == 0:
-                return {
-                    "root": x,
-                    "iterations": len(step_history),
-                    "final_step": final_step,
-                    "residual": abs(f(x)),
-                    "status": "failed",
-                    "step_history": step_history
-                }
+                return result(
+                    root, iterations, final_step,
+                    residual, "failed", history
+                )
 
-            x_new = x - f(x) / derivative
+            x_new = x - fx / derivative
 
-            if not math.isfinite(x_new) or abs(x_new) > 1e12:
-                return {
-                    "root": x_new,
-                    "iterations": iteration,
-                    "final_step": None,
-                    "residual": None,
-                    "status": "diverged",
-                    "step_history": step_history
-                }
+        except ZeroDivisionError:
+            return result(
+                root, iterations, final_step,
+                residual, "failed", history
+            )
 
-            residual = abs(f(x_new))
-            final_step = abs(x_new - x)
-            step_history.append(final_step)
+        except (ArithmeticError, TypeError, ValueError):
+            return result(
+                root, iterations, final_step,
+                residual, "diverged", history
+            )
 
-            if not math.isfinite(residual):
-                return {
-                    "root": x_new,
-                    "iterations": iteration,
-                    "final_step": final_step,
-                    "residual": residual,
-                    "status": "diverged",
-                    "step_history": step_history
-                }
+        iterations += 1
+        root = x_new
 
-            if residual == 0 or final_step < tolerance:
-                return {
-                    "root": x_new,
-                    "iterations": iteration,
-                    "final_step": final_step,
-                    "residual": residual,
-                    "status": "converged",
-                    "step_history": step_history
-                }
+        if not valid_x(x_new):
+            history.append(None)
+            return result(
+                root, iterations, None, None, "diverged", history
+            )
 
-            x = x_new
+        try:
+            step = abs(x_new - x)
 
-    except ZeroDivisionError:
-        return {
-            "root": x,
-            "iterations": len(step_history),
-            "final_step": final_step,
-            "residual": abs(f(x)),
-            "status": "failed",
-            "step_history": step_history
-        }
+        except (ArithmeticError, TypeError, ValueError):
+            history.append(None)
+            return result(
+                root, iterations, None, None, "diverged", history
+            )
 
-    return {
-        "root": x,
-        "iterations": max_iter,
-        "final_step": final_step,
-        "residual": abs(f(x)),
-        "status": "max_iter",
-        "step_history": step_history
-    }
+        history.append(step)
+        final_step = step
+
+        fx_new, residual, error = evaluate(f, x_new)
+
+        if error:
+            return result(
+                root, iterations, final_step, residual, error, history
+            )
+
+        if fx_new == 0 or step < tolerance:
+            return result(
+                root, iterations, final_step,
+                residual, "converged", history
+            )
+
+        x = x_new
+        fx = fx_new
+
+    return result(
+        root, iterations, final_step,
+        residual, "max_iter", history
+    )

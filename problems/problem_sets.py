@@ -1,7 +1,7 @@
-# Set E
 import math
 
 
+# P1
 def p1_f(x):
     return x**3 - 7*x**2 + 20*x - 24
 
@@ -14,6 +14,7 @@ def p1_df(x):
     return 3*x**2 - 14*x + 20
 
 
+# P2
 def p2_f(x):
     return math.exp(-x) - 5*x
 
@@ -26,6 +27,7 @@ def p2_df(x):
     return -math.exp(-x) - 5
 
 
+# P3
 def p3_f(x):
     return (x - 5)**3
 
@@ -38,6 +40,7 @@ def p3_df(x):
     return 3*(x - 5)**2
 
 
+# P4
 def p4_f(x):
     return math.atan(x - 2)
 

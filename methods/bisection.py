@@ -1,104 +1,95 @@
-"""Bisection method (own implementation, no library root solvers).
-
-Common team interface:
-    bisection(f, a, b, tolerance=1e-9, max_iter=200) -> dict
-
-Returned dict keys: root, iterations, final_step, residual, status, step_history.
-Statuses: converged, max_iter, diverged, failed, no_bracket.
-
-Counting rules (Assignment 1):
-  * every newly computed trial point (midpoint) counts as ONE iteration;
-    the starting values a, b do not count;
-  * the first trial point has no predecessor, so its step is None
-    (step_history[0] is None); the step comparison |x_n - x_{n-1}| starts
-    at the second trial point;
-  * stop at an exact zero f(x_n) == 0 or when |x_n - x_{n-1}| < tolerance;
-  * an endpoint that is already a root is accepted first (0 iterations),
-    only then the sign check (no_bracket) is made.
-"""
-
-import math
-
-
-def _sign(value):
-    return (value > 0) - (value < 0)
+from methods.common import (
+    evaluate,
+    result,
+    valid_real_x,
+    validate_controls,
+    sign,
+)
 
 
 def bisection(f, a, b, tolerance=1e-9, max_iter=200):
-    step_history = []
-    x_new = None        # latest approximation of the root
-    iteration = 0       # number of newly computed approximations
-    final_step = None   # last step size |x_n - x_{n-1}|
-    residual = None     # |f(x_new)|
+    validate_controls(tolerance, max_iter)
 
-    def finish(status):
-        return {
-            "root": x_new,
-            "iterations": iteration,
-            "final_step": final_step,
-            "residual": residual,
-            "status": status,
-            "step_history": step_history,
-        }
+    history = []
+    root = None
+    residual = None
+    final_step = None
+    iterations = 0
 
-    def evaluate(x):
-        """Return (value, error_status). Maps exceptions to team statuses."""
-        try:
-            value = f(x)
-        except ZeroDivisionError:
-            return None, "failed"
-        except (OverflowError, ValueError):
-            return None, "diverged"
-        if not math.isfinite(value):
-            return None, "diverged"
-        return value, None
+    if not valid_real_x(a) or not valid_real_x(b):
+        return result(None, 0, None, None, "diverged", history)
 
-    # --- endpoints: evaluate, accept an endpoint root FIRST ---------------
-    fa, err = evaluate(a)
-    if err:
-        return finish(err)
-    fb, err = evaluate(b)
-    if err:
-        return finish(err)
+    if a > b:
+        a, b = b, a
+
+    fa, _, error = evaluate(f, a)
+
+    if error:
+        return result(None, 0, None, None, error, history)
+
+    fb, _, error = evaluate(f, b)
+
+    if error:
+        return result(None, 0, None, None, error, history)
+
+    if isinstance(fa, complex) or isinstance(fb, complex):
+        return result(None, 0, None, None, "failed", history)
 
     if fa == 0:
-        x_new, residual = a, abs(fa)
-        return finish("converged")
+        return result(a, 0, None, 0.0, "converged", history)
+
     if fb == 0:
-        x_new, residual = b, abs(fb)
-        return finish("converged")
+        return result(b, 0, None, 0.0, "converged", history)
 
-    if _sign(fa) == _sign(fb):
-        return finish("no_bracket")
+    if sign(fa) == sign(fb):
+        return result(None, 0, None, None, "no_bracket", history)
 
-    # --- main loop ---------------------------------------------------------
     previous = None
-    for iteration in range(1, max_iter + 1):
+
+    for _ in range(max_iter):
         c = a + (b - a) / 2.0
-        x_new = c
 
-        # step is defined only from the second trial point on
-        final_step = abs(c - previous) if previous is not None else None
-        step_history.append(final_step)
+        iterations += 1
+        root = c
 
-        if abs(c) > 1e12:
-            return finish("diverged")
+        if not valid_real_x(c):
+            history.append(None)
+            return result(
+                root, iterations, None, None, "diverged", history
+            )
 
-        fc, err = evaluate(c)
-        if err:
-            return finish(err)
-        residual = abs(fc)
+        step = None if previous is None else abs(c - previous)
 
-        if fc == 0:                                   # exact zero
-            return finish("converged")
-        if final_step is not None and final_step < tolerance:
-            return finish("converged")
+        history.append(step)
+        final_step = step
 
-        # keep the half-interval where the sign change is
-        if _sign(fa) * _sign(fc) < 0:
+        fc, residual, error = evaluate(f, c)
+
+        if error:
+            return result(
+                root, iterations, final_step, residual, error, history
+            )
+
+        if isinstance(fc, complex):
+            return result(
+                root, iterations, final_step,
+                residual, "failed", history
+            )
+
+        if fc == 0 or (step is not None and step < tolerance):
+            return result(
+                root, iterations, final_step,
+                residual, "converged", history
+            )
+
+        if sign(fa) != sign(fc):
             b, fb = c, fc
         else:
             a, fa = c, fc
+
         previous = c
 
-    return finish("max_iter")
+    return result(
+        root, iterations, final_step,
+        residual, "max_iter", history
+    )
